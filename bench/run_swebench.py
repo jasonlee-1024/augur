@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import hashlib
 import platform
 import shutil
 import subprocess
@@ -21,8 +22,15 @@ from pathlib import Path
 CODEX_SESSIONS = Path.home() / ".codex" / "sessions"
 
 PROMPT = """\
-You are fixing a bug in this repository. Resolve the following issue by editing
-the source. Do not modify tests. Do not commit.
+You are fixing a bug in this repository. The project and its test
+dependencies are already installed in the environment you are running in.
+
+1. Reproduce the problem described below.
+2. Fix it by editing the source.
+3. Run the repository's existing tests that cover the code you changed, and
+   iterate until they pass.
+
+Do not modify any test file. Do not commit.
 
 <issue>
 {problem_statement}
@@ -183,7 +191,8 @@ def run_instance(inst: dict, args: argparse.Namespace) -> tuple[dict, dict]:
         cmd += ["--model", args.model]
     if args.reasoning_effort:
         cmd += ["-c", f'model_reasoning_effort="{args.reasoning_effort}"']
-    cmd += args.codex_arg + [PROMPT.format(**inst)]
+    prompt = args.prompt_template.format(**inst)
+    cmd += args.codex_arg + [prompt]
 
     before = sessions()
     started_at, t0 = now(), time.monotonic()
@@ -244,6 +253,7 @@ def run_instance(inst: dict, args: argparse.Namespace) -> tuple[dict, dict]:
         "reasoning_effort": args.reasoning_effort,
         "sandbox": args.sandbox,
         "codex_cmd": cmd[:-1],
+        "prompt_sha256": hashlib.sha256(args.prompt_template.encode()).hexdigest()[:12],
         "env_mode": args.env_mode,
         "concurrency": 1,
         "notes": args.notes,
@@ -283,8 +293,13 @@ def main() -> int:
                         "auto-detected from the npm package when omitted")
     p.add_argument("--keep-containers", action="store_true")
     p.add_argument("--pull-timeout", type=int, default=1800)
+    p.add_argument("--prompt-file", default=None,
+                   help="override the built-in prompt; {problem_statement} is substituted")
     p.add_argument("--notes", default="")
     args = p.parse_args()
+    args.prompt_template = (
+        Path(args.prompt_file).read_text() if args.prompt_file else PROMPT
+    )
 
     from datasets import load_dataset
 
