@@ -1,0 +1,38 @@
+# Collected traces and derived datasets — large, and may contain local paths
+trace/*
+!trace/.gitkeep
+*.jsonl
+*.jsonl.gz
+*.duckdb
+*.duckdb.wal
+
+# Trained model artifacts
+predictor/models/*.pkl
+predictor/models/*.joblib
+predictor/models/*.pt
+
+# Generated analysis output
+*.png
+*.csv
+*.svg
+!docs/**/*.png
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Secrets / local config
+.env
+.env.*
+config/local.*
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
