@@ -132,7 +132,7 @@ def run_in_docker(inst: dict, args: argparse.Namespace, cmd_tail: list[str],
 
     up = docker(
         "run", "-d", "--name", name, "--network", "host",
-        "-v", f"{codex_host}:/usr/local/bin/codex:ro",
+        "-v", f"{codex_host.parent}:/opt/codex-bin:ro",
         "-v", f"{Path.home() / '.codex'}:/root/.codex",
         image, "sleep", "infinity",
     )
@@ -146,7 +146,10 @@ def run_in_docker(inst: dict, args: argparse.Namespace, cmd_tail: list[str],
         # Put the testbed conda env first rather than wrapping in `bash -lc`, so the
         # prompt stays a real argv element and needs no shell quoting. Child processes
         # codex spawns for its tool calls inherit this PATH.
-        env_path = "/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/bin:/usr/local/bin:/usr/bin:/bin"
+        # /opt/codex-bin first so codex finds its sibling helpers (code-mode host etc.);
+        # the testbed env next so the agent's own commands get the right python.
+        env_path = ("/opt/codex-bin:/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/bin"
+                    ":/usr/local/bin:/usr/bin:/bin")
         proc = docker(
             "exec", "-w", "/testbed",
             "-e", f"PATH={env_path}",
@@ -297,7 +300,7 @@ def main() -> int:
     todo = [r for r in ds if r["instance_id"] not in done]
     if args.env_mode == "docker":
         binary = Path(args.container_codex) if args.container_codex else resolve_codex_binary(args.codex_bin)
-        print(f"mounting codex binary: {binary}")
+        print(f"mounting codex bin dir: {binary.parent}")
     print(f"{len(todo)} instances to run ({len(done)} already in {out})")
 
     for i, inst in enumerate(todo, 1):
