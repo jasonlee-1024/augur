@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import platform
 import shutil
 import subprocess
 import time
@@ -75,11 +76,42 @@ def docker(*args: str, timeout: int | None = None) -> subprocess.CompletedProces
     return subprocess.run(["docker", *args], capture_output=True, text=True, timeout=timeout)
 
 
+def is_elf(path: Path) -> bool:
+    try:
+        with path.open("rb") as f:
+            return f.read(4) == b"\x7fELF"
+    except OSError:
+        return False
+
+
 def resolve_codex_binary(codex_bin: str) -> Path:
+    """Find a binary that runs without node, for bind-mounting into a container.
+
+    `which codex` is usually a `#!/usr/bin/env node` shim, and the SWE-bench
+    images have no node. The npm package ships prebuilt native binaries, so
+    fall back to searching it for an ELF executable.
+    """
     found = shutil.which(codex_bin)
     if not found:
         raise RuntimeError(f"{codex_bin} not on PATH")
-    return Path(found).resolve()
+    entry = Path(found).resolve()
+    if is_elf(entry):
+        return entry
+
+    pkg = next((d for d in entry.parents if (d / "package.json").is_file()), None)
+    if pkg is None:
+        raise RuntimeError(f"{entry} is not a native binary and no npm package root was found")
+
+    machine = platform.machine()  # x86_64 / aarch64
+    candidates = [f for f in pkg.rglob("*") if f.is_file() and is_elf(f)]
+    candidates = [f for f in candidates if machine in f.name or machine in str(f.parent)] or candidates
+    # musl builds are statically linked, so they survive any base image's glibc
+    candidates.sort(key=lambda f: (0 if "musl" in str(f) else 1, len(str(f))))
+    if not candidates:
+        raise RuntimeError(
+            f"no native codex binary under {pkg}; pass --container-codex with an explicit path"
+        )
+    return candidates[0]
 
 
 def run_in_docker(inst: dict, args: argparse.Namespace, cmd_tail: list[str]) -> tuple[str, str | None, str]:
@@ -89,7 +121,8 @@ def run_in_docker(inst: dict, args: argparse.Namespace, cmd_tail: list[str]) -> 
         return "", "dataset row has no 'image' column; use SWE-bench/SWE-bench_Verified", ""
 
     name = "augur-" + inst["instance_id"].replace("__", "-")
-    codex_host = resolve_codex_binary(args.codex_bin)
+    codex_host = Path(args.container_codex) if args.container_codex \
+        else resolve_codex_binary(args.codex_bin)
     docker("rm", "-f", name)
 
     pull = docker("pull", image, timeout=args.pull_timeout)
@@ -235,6 +268,9 @@ def main() -> int:
     p.add_argument("--timeout", type=int, default=1800, help="seconds per instance")
     p.add_argument("--env-mode", choices=["host", "docker"], default="host")
     p.add_argument("--keep-repos", action="store_true")
+    p.add_argument("--container-codex", default=None,
+                   help="host path to a native codex binary to mount into the container; "
+                        "auto-detected from the npm package when omitted")
     p.add_argument("--keep-containers", action="store_true")
     p.add_argument("--pull-timeout", type=int, default=1800)
     p.add_argument("--notes", default="")
@@ -252,6 +288,9 @@ def main() -> int:
     out, index_out = Path(args.out), Path(args.index_out)
     done = load_done(out)
     todo = [r for r in ds if r["instance_id"] not in done]
+    if args.env_mode == "docker":
+        binary = Path(args.container_codex) if args.container_codex else resolve_codex_binary(args.codex_bin)
+        print(f"mounting codex binary: {binary}")
     print(f"{len(todo)} instances to run ({len(done)} already in {out})")
 
     for i, inst in enumerate(todo, 1):
