@@ -114,7 +114,8 @@ def resolve_codex_binary(codex_bin: str) -> Path:
     return candidates[0]
 
 
-def run_in_docker(inst: dict, args: argparse.Namespace, cmd_tail: list[str]) -> tuple[str, str | None, str]:
+def run_in_docker(inst: dict, args: argparse.Namespace, cmd_tail: list[str],
+                  log_path: Path) -> tuple[str, str | None, str]:
     """Run codex inside the instance's own SWE-bench image; return (patch, error, head)."""
     image = inst.get("image")
     if not image:
@@ -154,6 +155,7 @@ def run_in_docker(inst: dict, args: argparse.Namespace, cmd_tail: list[str]) -> 
             name, *cmd_tail,
             timeout=args.timeout,
         )
+        log_path.write_text(f"$ {' '.join(cmd_tail)}\n\n--- stdout ---\n{proc.stdout}\n--- stderr ---\n{proc.stderr}")
         error = None
         if proc.returncode != 0:
             error = f"codex exit {proc.returncode}: {proc.stderr.strip()[-500:]}"
@@ -186,9 +188,12 @@ def run_instance(inst: dict, args: argparse.Namespace) -> tuple[dict, dict]:
     patch = ""
     head = inst["base_commit"]
 
+    log_path = Path(args.workdir) / f"{instance_id}.codex.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+
     if args.env_mode == "docker":
         try:
-            patch, error, head = run_in_docker(inst, args, cmd)
+            patch, error, head = run_in_docker(inst, args, cmd, log_path)
         except Exception as exc:  # noqa: BLE001 - one bad instance must not kill the run
             error = f"{type(exc).__name__}: {exc}"
     else:
@@ -199,6 +204,7 @@ def run_instance(inst: dict, args: argparse.Namespace) -> tuple[dict, dict]:
             proc = subprocess.run(
                 cmd, cwd=repo_dir, capture_output=True, text=True, timeout=args.timeout
             )
+            log_path.write_text(f"$ {' '.join(cmd)}\n\n--- stdout ---\n{proc.stdout}\n--- stderr ---\n{proc.stderr}")
             if proc.returncode != 0:
                 error = f"codex exit {proc.returncode}: {proc.stderr.strip()[-500:]}"
             patch = collect_patch(repo_dir)
@@ -227,6 +233,7 @@ def run_instance(inst: dict, args: argparse.Namespace) -> tuple[dict, dict]:
         "ended_at": ended_at,
         "elapsed_s": round(elapsed, 3),
         "patch_bytes": len(patch),
+        "log_file": str(log_path),
         "error": error,
         "run_id": args.run_id,
         "model_name": args.model_name,
