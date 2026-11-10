@@ -71,16 +71,74 @@ def append(path: Path, record: dict) -> None:
         f.flush()
 
 
+def docker(*args: str, timeout: int | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(["docker", *args], capture_output=True, text=True, timeout=timeout)
+
+
+def resolve_codex_binary(codex_bin: str) -> Path:
+    found = shutil.which(codex_bin)
+    if not found:
+        raise RuntimeError(f"{codex_bin} not on PATH")
+    return Path(found).resolve()
+
+
+def run_in_docker(inst: dict, args: argparse.Namespace, cmd_tail: list[str]) -> tuple[str, str | None, str]:
+    """Run codex inside the instance's own SWE-bench image; return (patch, error, head)."""
+    image = inst.get("image")
+    if not image:
+        return "", "dataset row has no 'image' column; use SWE-bench/SWE-bench_Verified", ""
+
+    name = "augur-" + inst["instance_id"].replace("__", "-")
+    codex_host = resolve_codex_binary(args.codex_bin)
+    docker("rm", "-f", name)
+
+    pull = docker("pull", image, timeout=args.pull_timeout)
+    if pull.returncode != 0:
+        return "", f"docker pull failed: {pull.stderr.strip()[-300:]}", ""
+
+    up = docker(
+        "run", "-d", "--name", name, "--network", "host",
+        "-v", f"{codex_host}:/usr/local/bin/codex:ro",
+        "-v", f"{Path.home() / '.codex'}:/root/.codex",
+        image, "sleep", "infinity",
+    )
+    if up.returncode != 0:
+        return "", f"docker run failed: {up.stderr.strip()[-300:]}", ""
+
+    try:
+        docker("exec", name, "git", "config", "--global", "--add", "safe.directory", "/testbed")
+        head = docker("exec", "-w", "/testbed", name, "git", "rev-parse", "HEAD").stdout.strip()
+
+        # Put the testbed conda env first rather than wrapping in `bash -lc`, so the
+        # prompt stays a real argv element and needs no shell quoting. Child processes
+        # codex spawns for its tool calls inherit this PATH.
+        env_path = "/opt/miniconda3/envs/testbed/bin:/opt/miniconda3/bin:/usr/local/bin:/usr/bin:/bin"
+        proc = docker(
+            "exec", "-w", "/testbed",
+            "-e", f"PATH={env_path}",
+            "-e", "CONDA_DEFAULT_ENV=testbed",
+            "-e", "CODEX_HOME=/root/.codex",
+            name, *cmd_tail,
+            timeout=args.timeout,
+        )
+        error = None
+        if proc.returncode != 0:
+            error = f"codex exit {proc.returncode}: {proc.stderr.strip()[-500:]}"
+
+        docker("exec", "-w", "/testbed", name, "git", "add", "-A")
+        patch = docker("exec", "-w", "/testbed", name, "git", "diff", "--cached").stdout
+        return patch, error, head
+    except subprocess.TimeoutExpired:
+        patch = docker("exec", "-w", "/testbed", name, "git", "diff", "--cached").stdout
+        return patch, f"timeout after {args.timeout}s", ""
+    finally:
+        if not args.keep_containers:
+            docker("rm", "-f", name)
+
+
 def run_instance(inst: dict, args: argparse.Namespace) -> tuple[dict, dict]:
     instance_id = inst["instance_id"]
     repo_dir = Path(args.workdir) / instance_id
-    if repo_dir.exists():
-        shutil.rmtree(repo_dir)
-
-    before = sessions()
-    started_at, t0 = now(), time.monotonic()
-    error = None
-    patch = ""
 
     cmd = [args.codex_bin, "exec", "--sandbox", args.sandbox]
     if args.model:
@@ -89,23 +147,33 @@ def run_instance(inst: dict, args: argparse.Namespace) -> tuple[dict, dict]:
         cmd += ["-c", f'model_reasoning_effort="{args.reasoning_effort}"']
     cmd += args.codex_arg + [PROMPT.format(**inst)]
 
-    try:
-        checkout(inst["repo"], inst["base_commit"], repo_dir)
-        proc = subprocess.run(
-            cmd,
-            cwd=repo_dir,
-            capture_output=True,
-            text=True,
-            timeout=args.timeout,
-        )
-        if proc.returncode != 0:
-            error = f"codex exit {proc.returncode}: {proc.stderr.strip()[-500:]}"
-        patch = collect_patch(repo_dir)
-    except subprocess.TimeoutExpired:
-        error = f"timeout after {args.timeout}s"
-        patch = collect_patch(repo_dir) if repo_dir.exists() else ""
-    except Exception as exc:  # noqa: BLE001 - one bad instance must not kill the run
-        error = f"{type(exc).__name__}: {exc}"
+    before = sessions()
+    started_at, t0 = now(), time.monotonic()
+    error = None
+    patch = ""
+    head = inst["base_commit"]
+
+    if args.env_mode == "docker":
+        try:
+            patch, error, head = run_in_docker(inst, args, cmd)
+        except Exception as exc:  # noqa: BLE001 - one bad instance must not kill the run
+            error = f"{type(exc).__name__}: {exc}"
+    else:
+        if repo_dir.exists():
+            shutil.rmtree(repo_dir)
+        try:
+            checkout(inst["repo"], inst["base_commit"], repo_dir)
+            proc = subprocess.run(
+                cmd, cwd=repo_dir, capture_output=True, text=True, timeout=args.timeout
+            )
+            if proc.returncode != 0:
+                error = f"codex exit {proc.returncode}: {proc.stderr.strip()[-500:]}"
+            patch = collect_patch(repo_dir)
+        except subprocess.TimeoutExpired:
+            error = f"timeout after {args.timeout}s"
+            patch = collect_patch(repo_dir) if repo_dir.exists() else ""
+        except Exception as exc:  # noqa: BLE001
+            error = f"{type(exc).__name__}: {exc}"
 
     ended_at, elapsed = now(), time.monotonic() - t0
     new_sessions = sorted(str(p) for p in sessions() - before)
@@ -119,6 +187,8 @@ def run_instance(inst: dict, args: argparse.Namespace) -> tuple[dict, dict]:
         "instance_id": instance_id,
         "repo": inst["repo"],
         "base_commit": inst["base_commit"],
+        "head_commit": head,
+        "image": inst.get("image"),
         "session_files": new_sessions,
         "started_at": started_at,
         "ended_at": ended_at,
@@ -136,14 +206,15 @@ def run_instance(inst: dict, args: argparse.Namespace) -> tuple[dict, dict]:
         "notes": args.notes,
     }
 
-    if not args.keep_repos:
+    if args.env_mode == "host" and not args.keep_repos:
         shutil.rmtree(repo_dir, ignore_errors=True)
     return prediction, index
 
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--dataset", default="princeton-nlp/SWE-bench_Verified")
+    p.add_argument("--dataset", default="SWE-bench/SWE-bench_Verified",
+                   help="docker mode needs the 'image' column, which princeton-nlp/* lacks")
     p.add_argument("--split", default="test")
     p.add_argument("--limit", type=int, default=None)
     p.add_argument("--instance-ids", nargs="*", default=None)
@@ -164,17 +235,10 @@ def main() -> int:
     p.add_argument("--timeout", type=int, default=1800, help="seconds per instance")
     p.add_argument("--env-mode", choices=["host", "docker"], default="host")
     p.add_argument("--keep-repos", action="store_true")
+    p.add_argument("--keep-containers", action="store_true")
+    p.add_argument("--pull-timeout", type=int, default=1800)
     p.add_argument("--notes", default="")
     args = p.parse_args()
-
-    if args.env_mode == "docker":
-        p.error(
-            "docker mode not implemented yet. It needs a per-instance image derived "
-            "from swebench/sweb.eval.x86_64.<id> with node+codex baked in. Until then "
-            "host mode checks out a bare repo, so the project's test deps are NOT "
-            "installed and pytest-style tool calls fail fast -- fine for plumbing "
-            "checks, not for tool-latency data."
-        )
 
     from datasets import load_dataset
 
