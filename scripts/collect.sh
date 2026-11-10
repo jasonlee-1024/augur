@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Run one collection phase and summarise what it produced.
+#
+#   ./scripts/collect.sh 50
+#   ./scripts/collect.sh 150        # resumes: only the 100 new instances run
+#
+# Phases share one predictions file and one seed, and the sampler is nested
+# (the 150-instance draw is a superset of the 50-instance draw at the same
+# seed), so the second call picks up where the first stopped.
+#
+# Env overrides: MODEL EFFORT SEED DATASET SANDBOX TIMEOUT OUT_DIR EVAL
+set -euo pipefail
+
+N="${1:?usage: collect.sh <n-instances>}"
+MODEL="${MODEL:-gpt-6-luna}"
+EFFORT="${EFFORT:-low}"
+SEED="${SEED:-0}"
+DATASET="${DATASET:-SWE-bench/SWE-bench_Verified}"
+SANDBOX="${SANDBOX:-danger-full-access}"
+TIMEOUT="${TIMEOUT:-3600}"
+OUT_DIR="${OUT_DIR:-$HOME/preds}"
+EVAL="${EVAL:-0}"
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TAG="${MODEL}-${EFFORT}-s${SEED}"
+OUT="${OUT_DIR}/${TAG}.jsonl"
+INDEX="${OUT_DIR}/${TAG}.index.jsonl"
+RUN_ID="$(date +%Y%m%d%H%M)-${TAG}-n${N}"
+WORKDIR="$HOME/swebench-runs/${TAG}"
+
+mkdir -p "$OUT_DIR" "$WORKDIR"
+
+echo "=== phase n=${N}  run_id=${RUN_ID}"
+echo "    predictions: ${OUT}"
+df -h --output=avail,pcent "$HOME" | tail -1 | sed 's/^/    disk free: /'
+
+cd "$REPO"
+uv run python bench/run_swebench.py \
+  --env-mode docker \
+  --dataset "$DATASET" --split test \
+  --sample "$N" --seed "$SEED" \
+  --model "$MODEL" --reasoning-effort "$EFFORT" --sandbox "$SANDBOX" \
+  --model-name "codex+${MODEL}-${EFFORT}" \
+  --run-id "$RUN_ID" \
+  --workdir "$WORKDIR" \
+  --out "$OUT" --index-out "$INDEX" \
+  --timeout "$TIMEOUT"
+
+echo
+echo "=== instances by repo"
+jq -r .repo "$INDEX" | sort | uniq -c | sort -rn
+
+echo
+echo "=== instance outcomes"
+jq -r 'if .error then "error" elif .patch_bytes == 0 then "empty-patch" else "patch" end' "$INDEX" \
+  | sort | uniq -c
+
+echo
+echo "=== tool-call latency (ms) over all sessions in this index"
+# Only CommandExecution items carry .payload.item.command; LLM turns do not,
+# so this counts tool calls rather than model generations.
+jq -r '.session_files[]?' "$INDEX" | sort -u | while read -r f; do
+  [[ -f "$f" ]] || continue
+  jq -r 'select(.payload.item.command and .payload.started_at_ms and .payload.completed_at_ms)
+         | (.payload.completed_at_ms - .payload.started_at_ms)' "$f"
+done | sort -n | awk '
+  {a[NR]=$1; s+=$1}
+  END {
+    if (NR == 0) { print "  no timed tool calls found"; exit }
+    printf "  n=%d  mean=%.0f  p50=%d  p90=%d  p99=%d  max=%d\n",
+           NR, s/NR, a[int(NR*0.5)+0], a[int(NR*0.9)+0], a[int(NR*0.99)+0], a[NR]
+    over1s=0; over30s=0
+    for (i=1;i<=NR;i++) { if (a[i]>1000) over1s++; if (a[i]>30000) over30s++ }
+    printf "  >1s: %d   >30s: %d\n", over1s, over30s
+  }'
+
+if [[ "$EVAL" == "1" ]]; then
+  echo
+  echo "=== scoring (run_id ${RUN_ID}-eval)"
+  cd "$HOME/SWE-bench"
+  uv run python -m swebench.harness.run_evaluation \
+    --dataset_name "$DATASET" \
+    --predictions_path "$OUT" \
+    --max_workers 6 \
+    --run_id "${RUN_ID}-eval"
+fi
+
+echo
+echo "Done. Disk:"
+docker system df | sed 's/^/    /'
