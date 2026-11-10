@@ -82,10 +82,17 @@ def run_instance(inst: dict, args: argparse.Namespace) -> tuple[dict, dict]:
     error = None
     patch = ""
 
+    cmd = [args.codex_bin, "exec", "--sandbox", args.sandbox]
+    if args.model:
+        cmd += ["--model", args.model]
+    if args.reasoning_effort:
+        cmd += ["-c", f'model_reasoning_effort="{args.reasoning_effort}"']
+    cmd += args.codex_arg + [PROMPT.format(**inst)]
+
     try:
         checkout(inst["repo"], inst["base_commit"], repo_dir)
         proc = subprocess.run(
-            [args.codex_bin, "exec", PROMPT.format(**inst)],
+            cmd,
             cwd=repo_dir,
             capture_output=True,
             text=True,
@@ -120,6 +127,10 @@ def run_instance(inst: dict, args: argparse.Namespace) -> tuple[dict, dict]:
         "error": error,
         "run_id": args.run_id,
         "model_name": args.model_name,
+        "model": args.model,
+        "reasoning_effort": args.reasoning_effort,
+        "sandbox": args.sandbox,
+        "codex_cmd": cmd[:-1],
         "env_mode": args.env_mode,
         "concurrency": 1,
         "notes": args.notes,
@@ -142,6 +153,14 @@ def main() -> int:
     p.add_argument("--out", required=True, help="predictions jsonl")
     p.add_argument("--index-out", required=True, help="trace index jsonl")
     p.add_argument("--codex-bin", default="codex")
+    p.add_argument("--model", default=None, help="codex --model; omit to use ~/.codex/config.toml")
+    p.add_argument("--reasoning-effort", default=None,
+                   choices=["minimal", "low", "medium", "high", "xhigh"])
+    p.add_argument("--sandbox", default="workspace-write",
+                   choices=["read-only", "workspace-write", "danger-full-access"],
+                   help="read-only cannot edit files, so patches come back empty")
+    p.add_argument("--codex-arg", action="append", default=[],
+                   help="extra arg passed through to 'codex exec' (repeatable)")
     p.add_argument("--timeout", type=int, default=1800, help="seconds per instance")
     p.add_argument("--env-mode", choices=["host", "docker"], default="host")
     p.add_argument("--keep-repos", action="store_true")

@@ -21,7 +21,7 @@ echo 'Acquire::ForceIPv4 "true";' | $SUDO tee /etc/apt/apt.conf.d/99force-ipv4 >
 
 step "system packages"
 $APT update
-$APT install -y git jq curl ca-certificates gnupg python3-pip
+$APT install -y git jq curl ca-certificates gnupg python3-pip bubblewrap
 
 step "docker"
 if ! command -v docker >/dev/null; then
