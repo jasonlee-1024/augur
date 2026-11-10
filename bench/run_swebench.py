@@ -13,6 +13,7 @@ import argparse
 import json
 import hashlib
 import platform
+import random
 import shutil
 import subprocess
 import time
@@ -182,6 +183,31 @@ def run_in_docker(inst: dict, args: argparse.Namespace, cmd_tail: list[str],
             docker("rm", "-f", name)
 
 
+def stratify_by_repo(rows: list[dict], n: int, seed: int) -> list[dict]:
+    """Spread the sample across repositories.
+
+    The dataset is ordered by instance_id, so the first N rows are one or two
+    projects. Tool-call latency is dominated by how long a project's test
+    suite takes, so a single-repo sample has a latency distribution that says
+    nothing about the workload as a whole.
+    """
+    rng = random.Random(seed)
+    by_repo: dict[str, list[dict]] = {}
+    for row in rows:
+        by_repo.setdefault(row["repo"], []).append(row)
+    for group in by_repo.values():
+        rng.shuffle(group)
+
+    picked: list[dict] = []
+    repos = sorted(by_repo)
+    while len(picked) < n and any(by_repo[r] for r in repos):
+        for repo in repos:
+            if by_repo[repo] and len(picked) < n:
+                picked.append(by_repo[repo].pop())
+    rng.shuffle(picked)
+    return picked
+
+
 def run_instance(inst: dict, args: argparse.Namespace) -> tuple[dict, dict]:
     instance_id = inst["instance_id"]
     repo_dir = Path(args.workdir) / instance_id
@@ -257,6 +283,7 @@ def run_instance(inst: dict, args: argparse.Namespace) -> tuple[dict, dict]:
         "env_mode": args.env_mode,
         "concurrency": 1,
         "notes": args.notes,
+        "seed": args.seed,
     }
 
     if args.env_mode == "host" and not args.keep_repos:
@@ -269,7 +296,11 @@ def main() -> int:
     p.add_argument("--dataset", default="SWE-bench/SWE-bench_Verified",
                    help="docker mode needs the 'image' column, which princeton-nlp/* lacks")
     p.add_argument("--split", default="test")
-    p.add_argument("--limit", type=int, default=None)
+    p.add_argument("--limit", type=int, default=None,
+                   help="first N rows; the dataset is repo-ordered, so prefer --sample")
+    p.add_argument("--sample", type=int, default=None,
+                   help="N instances spread evenly across repos")
+    p.add_argument("--seed", type=int, default=0)
     p.add_argument("--instance-ids", nargs="*", default=None)
     p.add_argument("--model-name", required=True, help="goes into predictions as model_name_or_path")
     p.add_argument("--run-id", required=True, help="must be unique per run; the scorer caches on it")
@@ -307,6 +338,8 @@ def main() -> int:
     if args.instance_ids:
         wanted = set(args.instance_ids)
         ds = [r for r in ds if r["instance_id"] in wanted]
+    elif args.sample:
+        ds = stratify_by_repo(list(ds), args.sample, args.seed)
     else:
         ds = list(ds)[: args.limit] if args.limit else list(ds)
 
