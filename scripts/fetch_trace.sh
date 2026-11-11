@@ -23,7 +23,19 @@ ssh_vm() { gcloud compute ssh --zone "$ZONE" "$INSTANCE" --tunnel-through-iap \
              --project "$PROJECT" --command "$1" 2>&1 \
              | grep -v '^WARNING:\|NumPy\|^$\|cloud.google.com/iap' || true; }
 
-if ssh_vm 'pgrep -f run_swebench.py >/dev/null && echo BUSY' | grep -q BUSY; then
+# This drives the VM from outside. Run on the VM, gcloud has no ssh scope and
+# every step fails in a way that only shows up at the final tar.
+if [[ "$(hostname)" == "$INSTANCE" ]]; then
+  echo "run this from your laptop, not from ${INSTANCE} -- it ssh's into the VM itself" >&2
+  exit 1
+fi
+if ! gcloud compute instances describe "$INSTANCE" --zone "$ZONE" --project "$PROJECT" \
+       --format='value(name)' >/dev/null 2>&1; then
+  echo "cannot reach ${INSTANCE}: check gcloud auth and that the instance is running" >&2
+  exit 1
+fi
+
+if ssh_vm 'pgrep -f "[r]un_swebench.py" >/dev/null && echo BUSY' | grep -q BUSY; then
   echo "WARNING: a collection is still running on the VM; this will be a partial snapshot." >&2
 fi
 
@@ -66,6 +78,8 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 echo "=== downloading"
 gcloud compute scp --zone "$ZONE" --tunnel-through-iap --project "$PROJECT" \
   "${INSTANCE}:/tmp/augur-trace.tar.gz" "$TMP/bundle.tar.gz" 2>&1 | grep -v 'NumPy\|cloud.google.com/iap\|^WARNING:\|^$' || true
+
+[[ -s "$TMP/bundle.tar.gz" ]] || { echo "download produced no bundle; see the error above" >&2; exit 1; }
 
 mkdir -p "$DEST"
 rm -rf "${DEST:?}/${TAG}"
