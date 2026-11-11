@@ -8,7 +8,11 @@
 # (the 150-instance draw is a superset of the 50-instance draw at the same
 # seed), so the second call picks up where the first stopped.
 #
-# Env overrides: MODEL EFFORT SEED DATASET SANDBOX TIMEOUT OUT_DIR EVAL
+# Each instance has its own ~1.7GB SWE-bench image and they are never reused,
+# so images are deleted as we go; 150 instances would otherwise need ~260GB.
+# Set KEEP_IMAGES=1 to keep them (scoring then does not have to re-pull).
+#
+# Env overrides: MODEL EFFORT SEED DATASET SANDBOX TIMEOUT OUT_DIR EVAL KEEP_IMAGES
 set -euo pipefail
 
 N="${1:?usage: collect.sh <n-instances>}"
@@ -20,6 +24,9 @@ SANDBOX="${SANDBOX:-danger-full-access}"
 TIMEOUT="${TIMEOUT:-3600}"
 OUT_DIR="${OUT_DIR:-$HOME/preds}"
 EVAL="${EVAL:-0}"
+KEEP_IMAGES="${KEEP_IMAGES:-0}"
+PRUNE=(--prune-images)
+if [[ "$KEEP_IMAGES" == "1" ]]; then PRUNE=(); fi
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TAG="${MODEL}-${EFFORT}-s${SEED}"
@@ -44,7 +51,8 @@ uv run python bench/run_swebench.py \
   --run-id "$RUN_ID" \
   --workdir "$WORKDIR" \
   --out "$OUT" --index-out "$INDEX" \
-  --timeout "$TIMEOUT"
+  --timeout "$TIMEOUT" \
+  "${PRUNE[@]}"
 
 echo
 echo "=== instances by repo"

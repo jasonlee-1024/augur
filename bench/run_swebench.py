@@ -181,6 +181,10 @@ def run_in_docker(inst: dict, args: argparse.Namespace, cmd_tail: list[str],
     finally:
         if not args.keep_containers:
             docker("rm", "-f", name)
+        if args.prune_images:
+            # Each instance has its own ~1.7GB image and is visited once, so
+            # dropping it costs no re-pull. 150 instances otherwise need ~260GB.
+            docker("rmi", "-f", image)
 
 
 def stratify_by_repo(rows: list[dict], n: int, seed: int) -> list[dict]:
@@ -323,6 +327,8 @@ def main() -> int:
                    help="host path to a native codex binary to mount into the container; "
                         "auto-detected from the npm package when omitted")
     p.add_argument("--keep-containers", action="store_true")
+    p.add_argument("--prune-images", action="store_true",
+                   help="delete each instance image after its run (docker mode)")
     p.add_argument("--pull-timeout", type=int, default=1800)
     p.add_argument("--prompt-file", default=None,
                    help="override the built-in prompt; {problem_statement} is substituted")
