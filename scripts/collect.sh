@@ -64,23 +64,47 @@ jq -r 'if .error then "error" elif .patch_bytes == 0 then "empty-patch" else "pa
   | sort | uniq -c
 
 echo
-echo "=== tool-call latency (ms) over all sessions in this index"
-# Only CommandExecution items carry .payload.item.command; LLM turns do not,
-# so this counts tool calls rather than model generations.
+echo "=== tool-call latency over all sessions in this index"
+# Codex logs one CommandExecution per tool call, with item.duration (which
+# agrees with completed_at_ms - started_at_ms). But when the process exits
+# before Codex's first poll, duration records only the spawn handoff -- a few
+# microseconds -- not the command. Those rows are left-censored: all we learn
+# is "finished within one poll". The observed gap is sharp (0.39ms -> 8.95ms,
+# no values between), so 1ms separates the two populations cleanly.
+# Mixing them in produces a meaningless p50 of 0, hence the split below.
 jq -r '.session_files[]?' "$INDEX" | sort -u | while read -r f; do
   [[ -f "$f" ]] || continue
-  jq -r 'select(.payload.item.command and .payload.started_at_ms and .payload.completed_at_ms)
-         | (.payload.completed_at_ms - .payload.started_at_ms)' "$f"
+  jq -r 'select(.payload.item.type=="CommandExecution")
+         | (.payload.item.duration.secs*1000 + .payload.item.duration.nanos/1000000)' "$f"
 done | sort -n | awk '
-  {a[NR]=$1; s+=$1}
+  $1 < 1 { censored++; next }
+  { a[++n]=$1; s+=$1 }
   END {
-    if (NR == 0) { print "  no timed tool calls found"; exit }
-    printf "  n=%d  mean=%.0f  p50=%d  p90=%d  p99=%d  max=%d\n",
-           NR, s/NR, a[int(NR*0.5)+0], a[int(NR*0.9)+0], a[int(NR*0.99)+0], a[NR]
+    total = n + censored
+    if (total == 0) { print "  no tool calls found"; exit }
+    printf "  total=%d   censored(<1ms, spawn-only)=%d (%.0f%%)   timed=%d\n",
+           total, censored, 100*censored/total, n
+    if (n == 0) exit
+    printf "  timed (ms): mean=%.0f  p50=%.0f  p90=%.0f  p99=%.0f  max=%.0f\n",
+           s/n, a[int(n*0.5)+0], a[int(n*0.9)+0], a[int(n*0.99)+0], a[n]
     over1s=0; over30s=0
-    for (i=1;i<=NR;i++) { if (a[i]>1000) over1s++; if (a[i]>30000) over30s++ }
-    printf "  >1s: %d   >30s: %d\n", over1s, over30s
+    for (i=1;i<=n;i++) { if (a[i]>1000) over1s++; if (a[i]>30000) over30s++ }
+    printf "  timed >1s: %d   >30s: %d\n", over1s, over30s
   }'
+
+echo
+echo "=== censored share by command (a high share means that command is simply fast)"
+jq -r '.session_files[]?' "$INDEX" | sort -u | while read -r f; do
+  [[ -f "$f" ]] || continue
+  jq -r 'select(.payload.item.type=="CommandExecution")
+         | [ (if (.payload.item.duration.secs==0 and .payload.item.duration.nanos < 1000000)
+              then "censored" else "timed" end),
+             ((.payload.item.command|join(" ")) | sub("^/bin/bash -lc +";"") | split(" ")[0]) ]
+         | @tsv' "$f"
+done | awk -F'\t' '
+  { n[$2]++; if ($1=="censored") c[$2]++ }
+  END { for (k in n) printf "  %5d  %-16s censored=%d  timed=%d\n", n[k], k, c[k], n[k]-c[k] }' \
+  | sort -rn | head -12
 
 if [[ "$EVAL" == "1" ]]; then
   echo
