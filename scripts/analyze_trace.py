@@ -53,19 +53,59 @@ def parse_ts(s: str) -> float:
     return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp() * 1000
 
 
+JS_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f",
+              "v": "\v", "0": "\0", '"': '"', "'": "'", "\\": "\\", "/": "/"}
+
+
+def js_decode_at(s: str, start: int) -> str | None:
+    r"""Decode a JS double-quoted string the JSON scanner rejected.
+
+    JS string escaping is almost a superset of JSON's: an unrecognised escape
+    such as `\i` is a syntax error to JSON but in JS just yields the character
+    itself. Scanning by hand recovers those commands instead of dropping them.
+    """
+    if start >= len(s) or s[start] != '"':
+        return None
+    out: list[str] = []
+    i = start + 1
+    while i < len(s):
+        c = s[i]
+        if c == '"':
+            return "".join(out)
+        if c != "\\":
+            out.append(c)
+            i += 1
+            continue
+        if i + 1 >= len(s):
+            return None
+        e = s[i + 1]
+        if e == "u" and i + 5 < len(s):
+            try:
+                out.append(chr(int(s[i + 2:i + 6], 16)))
+                i += 6
+                continue
+            except ValueError:
+                pass
+        out.append(JS_ESCAPES.get(e, e))
+        i += 2
+    return None
+
+
 def js_string_at(s: str, key: str) -> str | None:
     """Pull one double-quoted value out of a Code Mode JS call.
 
-    The snippet is JS, not JSON, but its string escaping is a subset of JSON's,
-    so the JSON scanner can decode the value once we find where it begins.
+    The snippet is JS, not JSON, but its string escaping is nearly a subset of
+    JSON's, so the JSON scanner decodes the value once we find where it begins.
+    The handful of commands using a JS-only escape fall back to js_decode_at.
     """
     i = s.find(key + ':"')
     if i < 0:
         return None
+    at = i + len(key) + 1
     try:
-        value, _ = json.JSONDecoder().raw_decode(s, i + len(key) + 1)
+        value, _ = json.JSONDecoder().raw_decode(s, at)
     except ValueError:
-        return None
+        return js_decode_at(s, at)
     return value if isinstance(value, str) else None
 
 
@@ -118,8 +158,15 @@ def features(cmd: str) -> dict:
     }
 
 
-EMPTY_FEATURES = {"cmd_head": "", "programs": "", "n_segments": 0, "runs_tests": 0,
-                  "runs_python": 0, "read_only": 0, "has_heredoc": 0, "cmd_len": 0}
+def empty_features(cmd_head: str) -> dict:
+    """Feature row for a call with no command to read.
+
+    cmd_head distinguishes the three reasons: the operation carries no command
+    at all (apply_patch, write_stdin), the model sent `cmd:""` and really did
+    run an empty shell, or the input could not be decoded.
+    """
+    return {"cmd_head": cmd_head, "programs": "", "n_segments": 0, "runs_tests": 0,
+            "runs_python": 0, "read_only": 0, "has_heredoc": 0, "cmd_len": 0}
 
 
 def load_session(path: Path) -> dict:
@@ -181,7 +228,9 @@ def load_session(path: Path) -> dict:
                 "detached": int(bool(sid)),
                 "cmd": cmd or "",
                 "yield_time_ms": int(yield_ms.group(1)) if yield_ms else None,
-                **(features(cmd) if cmd else EMPTY_FEATURES),
+                **(features(cmd) if cmd else empty_features(
+                    "" if op != "exec_command"
+                    else "(noop)" if cmd == "" else "(unparsed)")),
             })
 
     # A detached command's true cost is its exec call plus the polls that chase
