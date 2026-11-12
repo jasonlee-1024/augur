@@ -26,8 +26,8 @@ import csv
 import math
 import statistics
 from collections import defaultdict
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Callable, Sequence
 
 Call = dict
 Predictor = Callable[[Call, Sequence[Call]], float]

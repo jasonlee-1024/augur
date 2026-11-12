@@ -1,0 +1,280 @@
+{
+  "key": "sympy__sympy-12096#8#51#04328738#h300#bal17",
+  "instance_id": "sympy__sympy-12096",
+  "call_idx": 8,
+  "model": "jev-latest",
+  "state": {
+    "recent_calls": [
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\nfrom sphinx.testing.util import SphinxTestApp\nfrom sphinx.testing.path import path\nfrom io import StringIO\nwith TemporaryDirectory() as d:\n p=Path(d); (p/'conf.py').write_text(\"project='x'\\nmaster_doc='index'\\n\")\n (p/'index.rst').write_text('Title\\n=====\\n\\n.. toctree::\\n\\n   genindex\\n   modindex\\n   search\\n')\n warning=StringIO(); app=SphinxTestApp(srcdir=path(str(p)), buildername='html', freshenv=True, warning=warning)\n app.build(force_all=True)\n print('Warnings:', warning.getvalue())\n print('Index entries:', app.env.tocs['index'].astext())\n app.cleanup()\nPY\npython -m pytest -q tests/test_environment_toctree.py tests/test_build_html.py",
+        "observed_latency": "long"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\nfrom sphinx.testing.util import SphinxTestApp\nfrom sphinx.testing.path import path\nfrom io import StringIO\nwith TemporaryDirectory() as d:\n p=Path(d); (p/'conf.py').write_text(\"project='x'\\nmaster_doc='index'\\n\")\n (p/'index.rst').write_text('Title\\n=====\\n\\n.. toctree::\\n\\n   genindex\\n   modindex\\n   search\\n')\n warning=StringIO(); app=SphinxTestApp(srcdir=path(str(p)), buildername='html', freshenv=True, warning=warning)\n app.build(force_all=True)\n print('Warnings:', warning.getvalue())\n app.cleanup()\nPY\npython -m pytest -q tests/test_environment_toctree.py tests/test_build_html.py",
+        "observed_latency": "long"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\nfrom sphinx.testing.util import SphinxTestApp\nfrom sphinx.testing.path import path\nfrom io import StringIO\nwith TemporaryDirectory() as d:\n p=Path(d); (p/'conf.py').write_text(\"project='x'\\nmaster_doc='index'\\n\")\n (p/'index.rst').write_text('Title\\n=====\\n\\n.. toctree::\\n\\n   genindex\\n   modindex\\n   search\\n')\n warning=StringIO(); app=SphinxTestApp(srcdir=path(str(p)), buildername='html', freshenv=True, warning=warning)\n app.build(force_all=True)\n print('Warnings:', warning.getvalue())\n print('Generated:', sorted(x.name for x in (p/'_build'/'html').glob('*.html')))\n app.cleanup()\nPY\npython -m pytest -q tests/test_environment_toctree.py tests/test_build_html.py",
+        "observed_latency": "long"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\nfrom sphinx.testing.util import SphinxTestApp\nfrom sphinx.testing.path import path\nfrom io import StringIO\nwith TemporaryDirectory() as d:\n p=Path(d); (p/'conf.py').write_text(\"project='x'\\nmaster_doc='index'\\n\")\n (p/'index.rst').write_text('Title\\n=====\\n\\n.. toctree::\\n\\n   genindex\\n   modindex\\n   search\\n')\n warning=StringIO(); app=SphinxTestApp(srcdir=path(str(p)), buildername='html', freshenv=True, warning=warning)\n app.build(force_all=True)\n print('Warnings:', warning.getvalue())\n print('Generated:', sorted(x.name for x in (p/'_build'/'html').glob('*.html')))\n app.cleanup()\nPY\npython -m pytest -q tests/test_environment_toctree.py tests/test_build_html.py",
+        "observed_latency": "long"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport numpy as np\nfrom sklearn.linear_model import LogisticRegressionCV\nnp.random.seed(29)\nX=np.random.normal(size=(1000,3)); beta=np.random.normal(size=3); intercept=np.random.normal(size=None)\ny=np.sign(intercept+X@beta)\nfor solver in ('saga','liblinear'):\n    clf=LogisticRegressionCV(cv=5,solver=solver,tol=1e-2,refit=False).fit(X,y)\n    print(solver, clf.coef_.shape, clf.C_)\nPY\npytest -q sklearn/linear_model/tests/test_logistic.py -k 'no_refit or LogisticRegressionCV'",
+        "observed_latency": "long"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport numpy as np\nfrom sklearn.linear_model import LogisticRegressionCV\nnp.random.seed(29)\nX=np.random.normal(size=(1000,3)); beta=np.random.normal(size=3); intercept=np.random.normal(size=None)\ny=np.sign(intercept+X@beta)\nfor solver in ('saga','liblinear'):\n    clf=LogisticRegressionCV(cv=5,solver=solver,tol=1e-2,refit=False).fit(X,y)\n    print(solver, clf.coef_.shape, clf.C_)\nPY\npytest -q sklearn/linear_model/tests/test_logistic.py -k 'no_refit or LogisticRegressionCV'",
+        "observed_latency": "long"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom sklearn.datasets import make_multilabel_classification\nfrom sklearn.multioutput import MultiOutputClassifier\nfrom sklearn.discriminant_analysis import LinearDiscriminantAnalysis\nfrom sklearn.model_selection import cross_val_predict\nX,Y=make_multilabel_classification(random_state=0)\np = cross_val_predict(MultiOutputClassifier(LinearDiscriminantAnalysis()),X,Y,cv=5,method='predict_proba')\nprint(type(p), len(p), [x.shape for x in p])\nPY\npytest -q sklearn/model_selection/tests/test_validation.py",
+        "observed_latency": "long"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom sympy import *\nfrom sympy.abc import x,y\nz=expand((x-1)*(y-1))\nfor ext in [I,[I],sqrt(2)]:\n print(ext, Poly(z,x,y,extension=ext).factor_list(), factor(z,extension=ext))\nPY",
+        "observed_latency": "long"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom sympy import *\nfrom sympy.abc import x,y\nz=expand((x-1)*(y-1))\nprint('I', factor(z,extension=I))\nprint('sqrt2',factor(z,extension=sqrt(2)))\nprint('x4+1',factor(x**4+1,extension=I))\nPY",
+        "observed_latency": "long"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom sympy import *\nfrom sympy.abc import x,y\nz=expand((x-1)*(y-1))\nprint(factor(z,extension=I))\nprint(factor(x**4+1,extension=I))\nPY",
+        "observed_latency": "long"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom sympy import *\nfrom sympy.abc import x,y\nz=expand((x-1)*(y-1))\nprint(factor(z,extension=I))\nPY",
+        "observed_latency": "long"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python bin/test sympy/polys/tests/test_polytools.py",
+        "observed_latency": "long"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom sympy import *\nfrom sympy.abc import x,y\nfor z,e in [(expand((x-1)*(y-1)),I),(x**2-2*y**2,sqrt(2)),(x**4+1,I)]: print(factor(z,extension=e))\nPY\npython bin/test sympy/polys/tests/test_polytools.py",
+        "observed_latency": "long"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport numpy as np\nfrom sklearn.datasets import make_classification\nfrom sklearn.feature_selection import SequentialFeatureSelector\nfrom sklearn.neighbors import KNeighborsClassifier\nfrom sklearn.model_selection import LeaveOneGroupOut\nX,y=make_classification(random_state=0)\ngroups=np.zeros_like(y,dtype=int); groups[y.size//2:]=1\nsplits=LeaveOneGroupOut().split(X,y,groups=groups)\ns=SequentialFeatureSelector(KNeighborsClassifier(n_neighbors=5),n_features_to_select=5,scoring='accuracy',cv=splits).fit(X,y)\nprint(s.n_features_to_select_)\nPY\npytest -q sklearn/feature_selection/tests/test_sequential.py",
+        "observed_latency": "long"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom sphinx.ext.autodoc import private_members_option\nprint('named:', private_members_option('_one, _two'))\nprint('bare:', private_members_option(None))\nPY\npytest -q tests/test_ext_autodoc_private_members.py tests/test_ext_autodoc.py",
+        "observed_latency": "medium"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport importlib.machinery, sys, types\nfrom unittest import mock\nfrom django.utils.autoreload import get_child_arguments\nfor name in ('foo.bar.baz', 'foo.bar.__main__'):\n    main = types.ModuleType('__main__')\n    main.__spec__ = importlib.machinery.ModuleSpec(name, loader=None)\n    with mock.patch.dict(sys.modules, {'__main__': main}), mock.patch('sys.argv', ['/tmp/foo/bar/baz.py', 'runserver']), mock.patch('sys.warnoptions', []):\n        print(name, get_child_arguments())\nPY\npython tests/runtests.py utils_tests.test_autoreload.TestChildArguments --verbosity 2",
+        "observed_latency": "medium"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom sklearn.experimental import enable_iterative_imputer\nfrom sklearn.impute import IterativeImputer\nimport numpy as np\ntry:\n    IterativeImputer(initial_strategy='constant', fill_value=np.nan)\nexcept Exception as e:\n    print(type(e).__name__ + ':', e)\nelse:\n    print('accepted')\nPY\nsed -n '1,80p' sklearn/impute/_iterative.py; sed -n '140,230p' sklearn/impute/_base.py; sed -n '60,110p' sklearn/impute/tests/test_impute.py",
+        "observed_latency": "medium"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom sklearn.experimental import enable_iterative_imputer\nfrom sklearn.impute import IterativeImputer\nimport numpy as np\nX = np.array([[1., np.nan], [2., 3.], [4., 5.]])\nimp = IterativeImputer(initial_strategy='constant', fill_value=np.nan, max_iter=0)\nprint(imp.fit_transform(X))\nprint(imp.get_params()['fill_value'])\nPY\npython -m pytest sklearn/impute/tests/test_impute.py -q",
+        "observed_latency": "long"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python -m pytest sklearn/impute/tests/test_impute.py -q",
+        "observed_latency": "long"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom types import ModuleType\nfrom sphinx.ext.autodoc import ModuleDocumenter\nfrom unittest.mock import Mock\nm=ModuleType('emptyallmod'); m.__all__=[]\nexec('def foo(): pass\\ndef bar(): pass', m.__dict__)\nd=object.__new__(ModuleDocumenter)\nd.object=m\nd.analyzer=None\nd.__all__=[]\nd.options=Mock(inherited_members=False)\nprint('before __all__:', d.__all__)\nprint('before members:', [x.__name__ for x in d.get_object_members(True)[1]])\nPY",
+        "observed_latency": "short"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom types import ModuleType\nfrom sphinx.ext.autodoc import ModuleDocumenter\nfrom unittest.mock import Mock\nm=ModuleType('emptyallmod'); m.__all__=[]\nexec('def foo(): pass\\ndef bar(): pass', m.__dict__)\nd=object.__new__(ModuleDocumenter)\nd.object=m; d.analyzer=None; d.__all__=[]; d.options=Mock(inherited_members=False)\nprint('empty __all__ members:', [x.__name__ for x in d.get_object_members(True)[1]])\nd.__all__=None\nprint('missing __all__ members include functions:', {'foo','bar'} <= {x.__name__ for x in d.get_object_members(True)[1]})\nPY\npytest -q tests/test_ext_autodoc.py tests/test_ext_autodoc_events.py",
+        "observed_latency": "medium"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom sphinx.util.inspect import getall\nfrom sphinx.ext.autodoc import ModuleDocumenter\nfrom types import ModuleType\nm=ModuleType('emptyallmod'); m.__all__=[]\nexec('def foo(): pass\\ndef bar(): pass',m.__dict__)\nd=object.__new__(ModuleDocumenter)\nd.object=m; d.analyzer=None; d.__all__=getall(m)\nprint('captured __all__:',d.__all__)\nprint('documenter members:', [m.__name__ for m in d.get_object_members(True)[1]])\nPY\npytest -q tests/test_ext_autodoc_events.py tests/test_ext_autodoc.py -k 'not test_autodoc' ",
+        "observed_latency": "medium"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport sympy\ns=sympy.Symbol('s')\nprint(sympy.__version__)\nprint(type(s).__mro__)\ntry: print(s.__dict__)\nexcept Exception as e: print(type(e).__name__, e)\nfor cls in type(s).__mro__:\n print(cls, cls.__dict__.get('__slots__', '<missing>'))\nPY",
+        "observed_latency": "medium"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport sympy\ns = sympy.Symbol('s')\ntry:\n    print(s.__dict__)\nexcept AttributeError as exc:\n    print(type(exc).__name__, exc)\nprint(s.__slots__)\nPY\npython -m pytest sympy/core/tests/test_symbol.py sympy/core/tests/test_basic.py",
+        "observed_latency": "short"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python -m sympy.testing.runtests sympy/core/tests/test_symbol.py sympy/core/tests/test_basic.py -v",
+        "observed_latency": "short"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom sympy.utilities.pytest import run\nrun('sympy/printing/tests/test_mathml.py')\nPY",
+        "observed_latency": "short"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom sympy import symbols, mathml\nx2,z=symbols('x2 z')\ne=x2*z+x2**3\nprint(mathml(e, printer='presentation'))\nprint(mathml(symbols('x_2'), printer='presentation'))\nprint(mathml(symbols('x'), printer='presentation', mat_symbol_style='bold'))\nPY\npython -m compileall -q sympy/printing/mathml.py\ngit diff --check\ngit diff -- sympy/printing/mathml.py",
+        "observed_latency": "short"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nfrom sphinx.testing import restructuredtext\nfrom sphinx.testing.util import SphinxTestApp\nfrom sphinx.util import logging\napp = SphinxTestApp()\nwith logging.sphinx_logging():\n    restructuredtext.parse(app, '.. glossary::\\n\\n   MySQL\\n      desc\\n\\n   mysql\\n      desc\\n', 'case')\napp.cleanup()\nPY",
+        "observed_latency": "short"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport tempfile\nfrom pathlib import Path\nfrom sphinx.cmd import quickstart as qs\np = tempfile.mkdtemp()\nPath(p, 'conf.py').touch()\nanswers = iter([p, ''])\nqs.term_input = lambda prompt: next(answers)\ntry:\n    qs.ask_user({})\nexcept SystemExit as e:\n    print('exit:', e.code)\nPY",
+        "observed_latency": "short"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport tempfile\nfrom pathlib import Path\nfrom sphinx.cmd import quickstart as qs\np = tempfile.mkdtemp()\nPath(p, 'conf.py').touch()\nanswers = iter([p, ''])\nqs.term_input = lambda prompt: next(answers)\ntry:\n    qs.ask_user({})\nexcept SystemExit as e:\n    print('exit:', e.code)\nPY\npytest -q tests/test_quickstart.py",
+        "observed_latency": "medium"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport matplotlib.pyplot as plt\nx=['16 May','17 May'];a=[-22,26];b=[-.08,-2.98]\nf,ax=plt.subplots();ax.stackplot(x,a); print('pre',ax.dataLim.intervaly,ax.ignore_existing_data_limits)\nt=ax.twinx(); print('twin',ax.dataLim.intervaly,t.dataLim.intervaly,t.ignore_existing_data_limits)\nt.plot(x,b); print('post',ax.dataLim.intervaly,t.dataLim.intervaly,ax.ignore_existing_data_limits,t.ignore_existing_data_limits)\nPY",
+        "observed_latency": "short"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport matplotlib.pyplot as plt\nx=['16 May', '17 May']; a=[-22.717708333333402,26.584999999999937]; b=[-.08501399999999998,-2.9833019999999966]\nf,ax=plt.subplots(); ax.stackplot(x,a); print(ax.dataLim.intervaly)\nt=ax.twinx(); print(ax.dataLim.intervaly,t.dataLim.intervaly)\nt.plot(x,b); print(ax.dataLim.intervaly,t.dataLim.intervaly)\nPY\npython -m pytest lib/matplotlib/tests/test_axes.py -k 'stackplot or twinx' lib/matplotlib/tests/test_transforms.py -q",
+        "observed_latency": "medium"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport matplotlib.pyplot as plt\nx=['16 May', '17 May']; a=[-22.717708333333402,26.584999999999937]; b=[-.08501399999999998,-2.9833019999999966]\nf,ax=plt.subplots(); ax.stackplot(x,a); t=ax.twinx(); t.plot(x,b); print(ax.dataLim.intervaly,t.dataLim.intervaly)\nPY\npython -m pytest lib/matplotlib/tests/test_axes.py -k 'stackplot or twinx' lib/matplotlib/tests/test_transforms.py -q",
+        "observed_latency": "medium"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport matplotlib.pyplot as plt\nx=['16 May','17 May'];a=[-22,26]; b=[-.08,-2.98]\nf,ax=plt.subplots();ax.stackplot(x,a);t=ax.twinx()\nprint('before',ax._stale_viewlims,t._stale_viewlims)\nprint('viewax',ax.viewLim.intervaly)\nprint('after ax',ax._stale_viewlims,t._stale_viewlims,ax.dataLim.intervaly,t.dataLim.intervaly)\nt.plot(x,b)\nprint('post plot',ax._stale_viewlims,t._stale_viewlims,ax.dataLim.intervaly,t.dataLim.intervaly)\nPY",
+        "observed_latency": "short"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport matplotlib.pyplot as plt\nx=['16 May', '17 May']; a=[-22.717708333333402,26.584999999999937]; b=[-.08501399999999998,-2.9833019999999966]\nf,ax=plt.subplots(); ax.stackplot(x,a); t=ax.twinx(); t.plot(x,b); print(ax.dataLim.intervaly,t.dataLim.intervaly)\nPY\npython -m pytest lib/matplotlib/tests/test_axes.py -k 'stackplot or twinx' lib/matplotlib/tests/test_transforms.py -q",
+        "observed_latency": "medium"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport matplotlib.pyplot as plt\nx=['16 May','17 May']; a=[-22,26]; b=[-.08,-2.98]\nf,ax=plt.subplots();ax.stackplot(x,a);t=ax.twinx();print('prior',ax.dataLim.intervaly,t.dataLim.intervaly);t.plot(x,b);print('post plot direct',ax.dataLim.intervaly,t.dataLim.intervaly);print('view',t.viewLim.intervaly);print('post view',ax.dataLim.intervaly,t.dataLim.intervaly)\nPY\nsed -n '3270,3310p' lib/matplotlib/axes/_base.py",
+        "observed_latency": "short"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport matplotlib.transforms as t, numpy as np\nb=t.Bbox.null(); print(b.get_points()); b.update_from_data_xy([[1,2],[3,4]], ignore=True, updatex=True, updatey=False);print(b.get_points(),b.minpos)\nPY",
+        "observed_latency": "short"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport matplotlib.pyplot as plt\nx=['16 May','17 May']; a=[-22,26]; b=[-.08,-2.98]\nf,ax=plt.subplots();ax.stackplot(x,a);t=ax.twinx(); print('0',ax.dataLim.intervaly,t.dataLim.intervaly); t.plot(x,b); print('1',ax.dataLim.intervaly,t.dataLim.intervaly)\nPY\n",
+        "observed_latency": "short"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python tests/runtests.py lookup --verbosity 0",
+        "observed_latency": "medium"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport django\nfrom django.conf import settings\nsettings.configure(INSTALLED_APPS=['django.contrib.auth','django.contrib.contenttypes'],DATABASES={'default': {'ENGINE':'django.db.backends.sqlite3','NAME':':memory:'}},SECRET_KEY='x',USE_TZ=True)\ndjango.setup()\nfrom django.contrib.auth.models import User\nfrom django.db import connection, models\nfrom django.db.models import OuterRef, Subquery\nfrom django.utils.functional import SimpleLazyObject\nwith connection.schema_editor() as e:\n for m in [models.Model]: pass\n# Existing models can't use the isolated dynamic schema cheaply; exercise configured test suite model instead.\nprint('configured')\nPY\npython tests/runtests.py lookup queries --verbosity 0",
+        "observed_latency": "medium"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python tests/runtests.py annotations --verbosity 0 && git diff --check && git diff -- django/db/models/sql/query.py",
+        "observed_latency": "short"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport numpy as np\nimport matplotlib.pyplot as plt\nfor scale in (1,1.2):\n x=np.random.RandomState(0).randn(100000)*scale\n f,(a,b)=plt.subplots(1,2)\n n,_,_=a.hist(x,bins=100,density=True)\n m,_,_=b.hist(x,bins=100,density=True,histtype='step')\n print(scale, n.max(),m.max(),a.get_ylim(),b.get_ylim(),b.dataLim.bounds)\nPY",
+        "observed_latency": "medium"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport numpy as np\nimport matplotlib.pyplot as plt\nfor scale in (1,1.2):\n x=np.random.RandomState(0).randn(100000)*scale\n f,(a,b)=plt.subplots(1,2)\n n,_,_=a.hist(x,bins=100,density=True)\n m,_,_=b.hist(x,bins=100,density=True,histtype='step')\n print(scale, n.max(),m.max(),a.get_ylim(),b.get_ylim(),b.dataLim.bounds)\nPY\npython -m pytest lib/matplotlib/tests/test_axes.py -k 'hist_density or hist_step or hist_stacked_density' -q",
+        "observed_latency": "medium"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python tests/runtests.py many_to_one --verbosity 0",
+        "observed_latency": "medium"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python tests/runtests.py async many_to_one many_to_many --verbosity 0",
+        "observed_latency": "short"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport inspect\nfrom sympy import *\nx= symbols('x')\neqn=Eq(rf(18,x),77+S(1)/3)\nf=lambdify(x,eqn.lhs-eqn.rhs,'mpmath')\nprint(inspect.getsource(f))\nPY",
+        "observed_latency": "medium"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport inspect\nfrom sympy import *\nx= symbols('x')\neqn=Eq(rf(18,x),77+S(1)/3)\nf=lambdify(x,eqn.lhs-eqn.rhs,'mpmath')\nprint(inspect.getsource(f))\nimport mpmath\nmpmath.mp.dps=70\nprint(f(mpmath.mpf('1.5')))\nPY",
+        "observed_latency": "short"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python bin/test sympy/utilities/tests/test_lambdify.py sympy/functions/combinatorial/tests/test_comb_factorials.py",
+        "observed_latency": "long"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python bin/test sympy/utilities/tests/test_lambdify.py",
+        "observed_latency": "medium"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport numpy as np\nfor C in (None, np.array([1.])):\n    fig, ax = plt.subplots()\n    h = ax.hexbin([0.], [0.], C=C, gridsize=2, extent=(-1, 1, -1, 1), mincnt=1)\n    print('C supplied:', C is not None, 'nonmasked values:', h.get_array())\nPY",
+        "observed_latency": "short"
+      },
+      {
+        "tool": "exec_command",
+        "command": "python - <<'PY'\nimport matplotlib\nmatplotlib.use('Agg')\nimport matplotlib.pyplot as plt\nimport numpy as np\nfor C in (None, np.array([1.])):\n    fig, ax = plt.subplots()\n    h = ax.hexbin([0.], [0.], C=C, gridsize=2, extent=(-1, 1, -1, 1), mincnt=1)\n    print('C supplied:', C is not None, 'values:', h.get_array())\nPY\ngit diff --check; git diff -- lib/matplotlib/axes/_axes.py",
+        "observed_latency": "short"
+      }
+    ],
+    "call_to_predict": {
+      "tool": "exec_command",
+      "command": "python -m sympy.test sympy/core/tests/test_function.py"
+    }
+  },
+  "questions": {
+    "latency": {
+      "type": "choice",
+      "instructions": "Which calls in `recent_calls` does the command in `call_to_predict` most closely resemble? Each entry records the latency that was actually observed when it ran on this machine. Answer with the latency those calls had.",
+      "criteria": {
+        "short": "The calls in `recent_calls` that this command most closely resembles were observed to be short.",
+        "medium": "The calls in `recent_calls` that this command most closely resembles were observed to be medium.",
+        "long": "The calls in `recent_calls` that this command most closely resembles were observed to be long."
+      }
+    }
+  }
+}
