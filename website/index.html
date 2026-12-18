@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Augur: Decision Models for Serving Coding Agents</title>
-<meta name="description" content="Augur uses a decision model to route coding-agent tasks and prioritize their LLM requests. COMS 6998 final project.">
+<meta name="description" content="Augur uses a decision model to route coding-agent tasks and prioritize their LLM requests.">
 <style>
   :root {
     --bg: #ffffff; --surface: #f6f7f9; --ink: #1b2533; --muted: #5b6b80; --line: #e3e8ef;
@@ -54,7 +54,7 @@
 <main>
 <header>
   <h1>Augur: Leveraging Decision Models for Efficient LLM Serving of Coding Agents</h1>
-  <p class="sub">Shen Li (sl6008) · COMS 6998: AI-Native Computing · Fall 2026</p>
+  <p class="sub">Shen Li (sl6008) · Columbia University</p>
   <p class="sub">Advised by Prof. Zishen Wan and Jiayi Qian (PhD student, Georgia Tech)</p>
   <div class="links">
     <a href="assets/augur-paper.pdf">Paper (PDF)</a>
@@ -132,7 +132,7 @@ on which model serves a task, and difficulty-aware routing does not beat a singl
 </figure>
 
 <h2>Reproduce</h2>
-<pre>unzip A2_code.zip && cd A2_code/augur
+<pre>cd augur                # in the unpacked code archive
 uv sync --group artifact
 uv run --group artifact python artifact/figures.py   # all figures, ~5 s</pre>
 <p>See <code>augur/README.md</code> in the code archive for the full reproduction path and <code>artifact/MANIFEST.md</code>
