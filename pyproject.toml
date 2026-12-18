@@ -17,6 +17,9 @@ dependencies = [
 ]
 
 [dependency-groups]
+artifact = [
+    "matplotlib>=3.9",
+]
 dev = [
     "pytest>=8.3",
     "ruff>=0.8",

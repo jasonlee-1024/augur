@@ -1,151 +1,135 @@
-<div align="center">
+# Augur
 
-<h1>Augur</h1>
+**Leveraging decision models for efficient LLM serving of coding agents.**
 
-**Prediction-guided serving for agentic LLM workloads.**
+Augur sits between coding agents and an SGLang serving cluster. It asks a decision model
+(Clef) typed questions about each task, such as how hard it is, how long it will take and how
+far along it is, and uses the answers for two serving decisions:
 
-Extract cheap semantic signals from each request, fit small models on history,
-and let a scheduler act on the prediction — at two decision points that today are
-made blind.
+1. **Model routing**: send each task to a 9B or a 27B model by predicted difficulty and load.
+2. **Priority**: give every LLM request its task's predicted remaining time as priority, so the
+   engine runs tasks that are about to finish first.
 
-</div>
-
----
-
-## The problem
-
-A coding agent's session decomposes as **Session → Request → Step**. Measured on real
-Claude/Codex traces, one step looks like this:
-
-| Per step | Avg | P50 | P90 | P99 | % of wall time |
-|---|---|---|---|---|---|
-| LLM generation | 11.5s | 4.9s | 20.2s | 1.3m | 40.7% |
-| Tool execution | 16.8s | 0.1s | 10.0s | 3.2m | 59.3% |
-
-Two numbers drive everything that follows:
-
-- **Prefix tokens per step: 126K (median), with a 95.7% prefix-cache hit rate.** Context is
-  long and almost entirely cached, so anything that evicts the cache costs a full reprefill.
-- **Tool execution is 59.3% of wall time.** The GPU sits idle holding a very expensive KV
-  cache, waiting on a tool whose duration nobody knows.
-
-So the serving system faces two decisions it currently makes with no information:
-
-1. **Which model should run this step?** Routing every step to the large model wastes
-   capacity; routing to the small one costs accuracy, and switching models forces a reprefill.
-2. **Keep or evict the KV cache during a tool call?** Keeping it through a 3-minute `pytest`
-   wastes HBM. Evicting it before a 100ms `ls` pays a 126K-token reprefill for nothing.
-
-Both are **prediction problems**. Augur is the predictor and the scheduler that consumes it.
-
-## Approach
-
-```
-request ──▶ Predictor ──▶ (difficulty, output length, tool latency) ──▶ Scheduler ──▶ action
-```
-
-### Predictor
-
-The design constraint comes from a measured capability boundary (see
-[JevServe-Bench](https://supercomputing-system-ai-lab.github.io/jevserve-bench/) and our own
-pilot in `docs/`):
-
-| JEV is | |
-|---|---|
-| **Strong** | judging the content in front of it |
-| **Weak** | predicting what another system will do |
-
-So we do **not** ask JEV to predict difficulty or latency directly — our pilot shows that
-fails (51.7% accuracy vs. 53.8% for always-guessing-Medium; Hard recall only 20.8%).
-
-Instead, JEV extracts **semantic features**, and a small model trained on **historical
-traces** does the prediction:
-
-```
-bash "curl api.co/v1"
-  │
-  ├─ JEV ─▶ crosses the network?  yes
-  │         reads or writes files? no
-  │         local data volume      small
-  │         runs a build or test?  no
-  │         waits on a human?      no
-  │
-  └─ ridge regression ─▶ 2,104 ms
-```
-
-Rationale: fixed rules are too rigid to capture request-dependent behavior; calling a
-frontier LLM per decision is too expensive; JEV is cheaper and faster than an LLM and more
-flexible than a rule.
-
-### Scheduler
-
-| Signal | Action |
-|---|---|
-| Predicted difficulty / can-the-small-model-do-it | Route the step to the appropriate model size |
-| Predicted tool latency **short** | Keep KV cache resident in GPU memory — avoid reprefill |
-| Predicted tool latency **long** | Evict and offload to CPU; prefetch back before the tool returns |
-
-Model switching is only worth its reprefill cost in specific windows. The ones we target:
-
-- **User-initiated steps**, where the cache hit rate drops to ~84.4% and human thinking time
-  gives slack to work in.
-- **Queue pressure** on the large model, where queue time already exceeds reprefill time.
-- **Context compaction**, where the cache is being rebuilt anyway.
+This repository is the artifact of the COMS 6998 final paper *Augur: Leveraging Decision
+Models for Efficient LLM Serving of Coding Agents*. Main findings: remaining-time priority cuts
+mean task time by 17-53% over FCFS on SWE-bench Verified, while task-level routing between 9B
+and 27B brings little goodput gain.
 
 ## Repository layout
 
 ```
 augur/
-├── predictor/
-│   ├── features/   # JEV prompts and the feature schema
-│   ├── models/     # regressors (latency, output length) and classifiers (difficulty)
-│   ├── eval/       # evaluation against baselines
-│   └── difficulty_predictor.py  # online difficulty percentile from Clef
-├── dispatcher/     # session-level model routing server
-├── bench/          # SWE-bench harness, Codex + SGLang driver, trace collection
-├── trace/          # collected LLM-call / tool-call traces (gitignored)
-├── scripts/        # one-off tooling
-└── docs/           # methodology notes, pilot results
+├── dispatcher/        # the Augur server: task manager, routing and priority policies
+│   ├── server.py      #   FastAPI entry point (python -m dispatcher.server --help)
+│   ├── policies.py    #   difficulty-aware routing (bands + load score)
+│   ├── priority.py    #   remaining-time priority, progress refresh every 20 steps
+│   ├── sessions.py    #   active-task table
+│   └── load.py        #   load signals (active tasks, router prefill queue)
+├── predictor/         # decision-model questions: difficulty / task length, progress
+├── tests/             # unit tests for the dispatcher (pytest)
+├── artifact/          # everything needed to reproduce the paper's figures
+│   ├── results/       #   machine-readable results (4.5 MB, checked in)
+│   ├── extract.py     #   raw traces -> results/
+│   ├── figures.py     #   results/ -> every paper figure (smoke test)
+│   ├── tables.py      #   results/ -> Tables IV and V
+│   ├── fig_*.py       #   one script per figure group
+│   └── MANIFEST.md    #   seeds, configs, models, machines, versions, budgets
+├── website/           # one-page project website (index.html)
+└── trace/             # raw traces (about 23 GB, not in git)
 ```
 
-## Status
+## Environment
 
-Pre-MVP. Current focus:
+Python >= 3.11 and [uv](https://github.com/astral-sh/uv). All dependencies are pinned in
+`uv.lock`:
 
-- [ ] **Dataset** — Codex driving an open-weight model (Qwen3.8-27B on SGLang) over
-      SWE-bench, logging every LLM call and tool call
-- [ ] **Tool-latency predictor** — JEV features + ridge regression
-- [ ] **Scheduler MVP** — KV cache keep/evict/prefetch driven by the predictor
-- [ ] **Difficulty predictor** — retargeted from subjective 3-tier labels to *can model X
-      solve this*, which has ground truth and maps directly onto a routing decision
+```bash
+uv sync --group artifact      # core + matplotlib for the figures
+```
 
-## Evaluation
+## Smoke test (about 5 s, no GPU, no network)
 
-Ranked by what the claim rests on:
+```bash
+uv run --group artifact python artifact/figures.py
+uv run pytest -q              # dispatcher unit tests: 28 passed
+```
 
-1. **SLO goodput** — fraction of requests both correct and on time. The claim is not "higher
-   is always better" but that the **trade-off moves with load**: switching protects goodput
-   under bursts and quality when calm, which no single static plan achieves.
-2. **End-to-end accuracy** — the line between this and a pure serving system.
-3. **Tail latency (p95) under load** — the standard serving metric, and a denominator of
-   goodput.
+Expected output of the first command ends with `OK: figures in .../artifact/figures` and
+prints the numbers behind Fig. 5, e.g.
 
-Secondary: single-request latency, resource cost per correct answer, control-path overhead,
-cost-model fidelity (a *ranking* metric, not absolute latency prediction).
+```
+Mean task time
+  134/h  FCFS    782 s  v3    599 s  −23%
+  ...
+  200/h  FCFS   2716 s  v3   1267 s  −53%
+```
 
-Gap we intend to close: **maximum sustainable load at a given goodput target** — goodput as a
-function of offered load, not a handful of discrete operating points.
+## Reproducing the central result (Fig. 5: remaining-time priority vs. FCFS)
 
-## Related work
+There are three levels, from cheapest to full rerun.
 
-| System | Takes |
-|---|---|
-| [Pythia](https://arxiv.org/abs/2604.25899) | Predictability-driven agent-native serving — closest in motivation |
-| [Agentix](https://www.usenix.org/conference/nsdi26/presentation/luo) | Agent programs as the scheduling unit |
-| [Continuum](https://arxiv.org/abs/2511.02230) | KV cache time-to-live to survive tool-execution gaps |
-| ThunderAgent | Pauses acting-state workflows under memory pressure |
-| Dyserve | Offline-profile-guided choice of model and verification policy |
+**1. From the checked-in results (seconds).** `artifact/results/priority/` holds every
+priority run (`sessions.jsonl`: arrival, end and exit status of each task; `run_config.json`).
+`python artifact/fig_priority.py` recomputes mean and p90 task time per policy and rate and
+draws Fig. 5. Expected: v3 lowers mean task time at every rate, by 17-33% at 134-180 tasks/h
+and by about 53% at 200 tasks/h; run-to-run variation near 160 tasks/h is up to about 35%.
 
-Where we differ: prior program-aware scheduling either assumes a frozen DAG (Dyserve) or
-accepts ReAct unpredictability as a hard limit. We argue the gap is **cheap, learned
-prediction** — not the workflow shape.
+**2. From the raw traces.** With the raw traces in `trace/raw/`, `python
+artifact/extract.py` rebuilds `artifact/results/` (it also computes the routing numbers; see
+its docstring for every formula).
+
+**3. Rerunning the experiments on Modal (about 2 h per point, 1 H200 + 1 A100).** The
+launch scripts live in a sibling `modal/` directory and mount the agent and SGLang forks, so
+check out the workspace as:
+
+```
+workspace/
+├── augur/            # this repository
+├── modal/            # Modal launch scripts (swe_system.py, swe_trace.py, swe_passrate.py, ...)
+├── mini-swe-agent/   # github.com/jasonlee-1024/mini-swe-agent @ 04d809c
+└── sglang/           # github.com/jasonlee-1024/sglang @ 783cfca99e (sgl-router changes)
+```
+
+```bash
+cd modal
+# Priority (Fig. 5): FCFS and remaining-time priority (v3), two rounds
+uv run modal run --detach swe_system.py::priority_sweep \
+    --modes fcfs,remaining --rates 134,147,160,180,200 --a 800 --version v3
+# Routing, difficulty-aware (Fig. 3, 4)
+uv run modal run --detach swe_system.py::sweep --policies difficulty_aware --levels 48,64,72 --evaluate
+# Routing baselines: single-model load tests (Fig. 3, 4)
+uv run modal run --detach swe_trace.py::loadtest
+# Pass rates, 2 models x 10 runs (success rates, Tables IV-V, Fig. 6)
+uv run modal run --detach swe_passrate.py::main
+```
+
+Each command writes its traces to the `augur-traces` Modal volume; `::download` entry points in
+the same scripts fetch them into `augur/trace/raw/`.
+
+## Figure and table map
+
+| Paper | Script | Input |
+| --- | --- | --- |
+| Fig. 3 throughput / goodput | `artifact/fig_routing.py` -> `fig_sweep_thr_good.png` | `results/routing.json` |
+| Fig. 4 best goodput | `artifact/fig_routing.py` -> `fig_sweep_best.png` | `results/routing.json` |
+| Fig. 5 priority mean / p90 | `artifact/fig_priority.py` -> `fig_priority_mean_p90.png` | `results/priority/` |
+| Fig. 6 predictability | `artifact/fig_predictability.py` | Spearman values listed in the script, with their source runs |
+| Fig. 7 routing mean task time | `artifact/fig_routing.py` -> `fig_sweep_mean.png` | `results/routing.json` |
+| Table IV pass rate by level, Table V oracle goodput | `artifact/tables.py` | `results/passrate.jsonl`, `results/passrate_times.json` |
+| Appendix B other priority strategies | `artifact/fig_priority.py` logic over `results/priority/{v1,v2}` | `results/priority/` |
+| Appendix E budget | `artifact/MANIFEST.md` | — |
+
+## Running Augur
+
+```bash
+uv run python -m dispatcher.server --help
+```
+
+The dispatcher exposes an OpenAI-compatible endpoint; agents tag each request with a task
+(session) ID and call `POST /session/finish` when a task ends. `system_design.md` describes the
+design in detail.
+
+## Acknowledgments
+
+Advised by Prof. Zishen Wan and Jiayi Qian (PhD student, Georgia Tech). Experiments were
+sponsored by Modal with $5,000 in GPU credits.

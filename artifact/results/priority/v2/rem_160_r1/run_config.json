@@ -1,0 +1,46 @@
+{
+  "model": "augur-dispatcher",
+  "dispatcher_url": "http://127.0.0.1:8000",
+  "output_dir": "/traces/prio-20261209-161327/pr-rems-r160",
+  "workers": 0,
+  "step_limit": 200,
+  "max_tokens": 4096,
+  "sandbox_kwargs": {
+    "cpu": [
+      0.125,
+      2.0
+    ],
+    "memory": [
+      256,
+      4096
+    ]
+  },
+  "ramp_s": 0,
+  "arrival_rate_per_h": 160.0,
+  "arrival_seed": 0,
+  "policy": "single/remaining_steps",
+  "params": {
+    "big_capacity": 24,
+    "priority_a": 423.0,
+    "priority_b": 61.0,
+    "priority_w": 0.5,
+    "q2_every": 20,
+    "priority": "remaining_steps"
+  },
+  "gpu": "H200",
+  "big_model": "Qwen/Qwen3.5-27B",
+  "small_model": null,
+  "clef_model": "Cloudflare/clef",
+  "sglang_image": "lmsysorg/sglang:v0.5.23",
+  "n_instances": 200,
+  "l2": true,
+  "hicache_size_gb": 200,
+  "routed": false,
+  "engine_priority_args": [
+    "--enable-priority-scheduling",
+    "--schedule-low-priority-values-first",
+    "--disable-priority-preemption",
+    "--default-priority-value",
+    "0"
+  ]
+}

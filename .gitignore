@@ -36,3 +36,9 @@ config/local.*
 .DS_Store
 .idea/
 .vscode/
+
+# Artifact: small machine-readable results behind the paper figures, and the website
+!artifact/results/**
+!artifact/results/**/*.jsonl
+!website/**
+!website/**/*.png

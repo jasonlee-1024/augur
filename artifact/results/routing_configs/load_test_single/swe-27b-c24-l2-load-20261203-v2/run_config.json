@@ -1,0 +1,25 @@
+{
+  "model": "Qwen/Qwen3.5-27B",
+  "api_base": "http://127.0.0.1:30000/v1",
+  "output_dir": "/traces/load-20261203-v2/27b-c24-l2",
+  "workers": 24,
+  "step_limit": 200,
+  "max_tokens": 4096,
+  "sandbox_kwargs": {
+    "cpu": [
+      0.125,
+      2.0
+    ],
+    "memory": [
+      256,
+      4096
+    ]
+  },
+  "duration_s": 1800,
+  "ramp_s": 120,
+  "gpu": "H200",
+  "sglang_image": "lmsysorg/sglang:v0.5.23",
+  "n_instances": 500,
+  "l2": true,
+  "hicache_size_gb": 200
+}
