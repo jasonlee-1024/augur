@@ -7,10 +7,13 @@ requires-python = ">=3.11"
 dependencies = [
     "datasets>=3.0",
     "duckdb>=1.5.3",
+    "fastapi>=0.165.0",
+    "httpx>=0.29.0",
     "numpy>=2.1",
     "pandas>=2.2",
     "scikit-learn>=1.5",
     "typesafe-sdk>=0.7.5",
+    "uvicorn>=0.55.0",
 ]
 
 [dependency-groups]
@@ -24,3 +27,4 @@ line-length = 100
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]

@@ -99,8 +99,9 @@ augur/
 ├── predictor/
 │   ├── features/   # JEV prompts and the feature schema
 │   ├── models/     # regressors (latency, output length) and classifiers (difficulty)
-│   └── eval/       # evaluation against baselines
-├── scheduler/      # model routing + KV cache policy
+│   ├── eval/       # evaluation against baselines
+│   └── difficulty_predictor.py  # online difficulty percentile from Clef
+├── dispatcher/     # session-level model routing server
 ├── bench/          # SWE-bench harness, Codex + SGLang driver, trace collection
 ├── trace/          # collected LLM-call / tool-call traces (gitignored)
 ├── scripts/        # one-off tooling
