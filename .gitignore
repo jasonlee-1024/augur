@@ -37,8 +37,6 @@ config/local.*
 .idea/
 .vscode/
 
-# Artifact: small machine-readable results behind the paper figures, and the website
+# Artifact: small machine-readable results behind the paper figures
 !artifact/results/**
 !artifact/results/**/*.jsonl
-!website/**
-!website/**/*.png

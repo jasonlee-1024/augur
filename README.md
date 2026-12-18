@@ -56,7 +56,6 @@ augur/
 │   ├── tables.py      #   results/ -> pass rate by level and oracle-routing tables
 │   ├── fig_*.py       #   one script per figure group
 │   └── MANIFEST.md    #   seeds, configs, models, machines, versions, budgets
-├── website/           # one-page project website (index.html)
 └── trace/             # raw traces (about 23 GB, not in git)
 ```
 
