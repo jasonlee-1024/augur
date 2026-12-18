@@ -15,19 +15,9 @@ Efficient LLM Serving of Coding Agents*. Main findings:
 remaining-time priority cuts mean task time by 17-53% over FCFS on SWE-bench Verified, while
 task-level routing between 9B and 27B brings little goodput gain.
 
-## SLLM final project (Team T11)
+## Methods compared
 
-**Theme.** Decision models for serving decisions in LLM serving of coding agents: which model
-serves a task, and whose request runs first.
-
-**Change since the proposal.** The proposal, *DyComposer: Dynamic Composition of Multi-Agent
-Systems*, targeted planning a collaboration pattern, roles and per-role models for each query.
-While surveying the field we found that single-agent coding agents had become the dominant
-agentic workload. We kept the proposal's core question, which model and how much compute each
-piece of work should get, and moved it from multi-agent composition to serving coding agents,
-where it appears as model routing and request priority.
-
-**Methods compared (one setup).** Qwen3.5-27B on one NVIDIA H200, SGLang v0.5.23, the same 200
+All policies run on one setup: Qwen3.5-27B on one NVIDIA H200, SGLang v0.5.23, the same 200
 SWE-bench Verified tasks with Poisson arrivals (seed 0) at 134-200 tasks/h, 2 runs per point:
 
 | Policy | Category in the paper's taxonomy | Mean task time vs. FCFS |
@@ -66,7 +56,7 @@ augur/
 │   ├── tables.py      #   results/ -> pass rate by level and oracle-routing tables
 │   ├── fig_*.py       #   one script per figure group
 │   └── MANIFEST.md    #   seeds, configs, models, machines, versions, budgets
-├── deliverables/      # final paper (SLLM, Team T11)
+├── deliverables/      # final paper and slides
 ├── website/           # one-page project website (index.html)
 └── trace/             # raw traces (about 23 GB, not in git)
 ```
