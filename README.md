@@ -176,8 +176,3 @@ design in detail.
 We used Cursor and Claude Code to assist with approach design, system design, code
 implementation and drafting. Every design decision, configuration and reported number was
 checked by the author against the raw traces and the scripts that produce each figure and table.
-
-## Acknowledgments
-
-Advised by a professor and a PhD student. Experiments were sponsored by Modal with $5,000 in
-GPU credits.
