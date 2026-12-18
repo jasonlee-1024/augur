@@ -10,10 +10,43 @@ far along it is, and uses the answers for two serving decisions:
 2. **Priority**: give every LLM request its task's predicted remaining time as priority, so the
    engine runs tasks that are about to finish first.
 
-This repository is the artifact of the COMS 6998 final paper *Augur: Leveraging Decision
-Models for Efficient LLM Serving of Coding Agents*. Main findings: remaining-time priority cuts
-mean task time by 17-53% over FCFS on SWE-bench Verified, while task-level routing between 9B
-and 27B brings little goodput gain.
+This repository is the artifact of the final paper *Augur: Leveraging Decision Models for
+Efficient LLM Serving of Coding Agents* (COMS 6998 AI-Native Computing, and COMS E6998 Scaling
+LLMs, Team T11; the SLLM paper is in [`deliverables/`](deliverables/)). Main findings:
+remaining-time priority cuts mean task time by 17-53% over FCFS on SWE-bench Verified, while
+task-level routing between 9B and 27B brings little goodput gain.
+
+## SLLM final project (Team T11)
+
+**Theme.** Decision models for serving decisions in LLM serving of coding agents: which model
+serves a task, and whose request runs first.
+
+**Change since the proposal.** The proposal, *DyComposer: Dynamic Composition of Multi-Agent
+Systems*, targeted planning a collaboration pattern, roles and per-role models for each query.
+While surveying the field we found that single-agent coding agents had become the dominant
+agentic workload. We kept the proposal's core question, which model and how much compute each
+piece of work should get, and moved it from multi-agent composition to serving coding agents,
+where it appears as model routing and request priority.
+
+**Methods compared (one setup).** Qwen3.5-27B on one NVIDIA H200, SGLang v0.5.23, the same 200
+SWE-bench Verified tasks with Poisson arrivals (seed 0) at 134-200 tasks/h, 2 runs per point:
+
+| Policy | Category in the paper's taxonomy | Mean task time vs. FCFS |
+| --- | --- | --- |
+| FCFS (SGLang default) | baseline, no prediction | — |
+| Remaining steps (JS²-like) | predicted remaining steps | −4% to −31% |
+| Remaining time + age | size-based + aging | +5% to −29% |
+| Remaining time, a = 423 s (v1) | predicted remaining time | −14% to −29% |
+| Remaining time, a = 800 s (v3, ours) | predicted remaining time | −17% to −33%; −53% at 200 tasks/h |
+
+Routing compares all 9B, all 27B and difficulty-aware routing on two H200s (closed loop, 48-144
+concurrent tasks). Per-run ranges, the quality check and the comparison with published numbers
+are in the paper. Total measured task time: about 155 H200-hours (plus one A100-80GB for the
+decision model); about $2,500 of Modal GPU credit.
+
+**Rerun.** The smoke test below redraws every figure from the checked-in results; the
+"Reproducing the central result" section gives the Modal commands that rerun each policy and
+the baseline with fixed seeds.
 
 ## Repository layout
 
@@ -31,9 +64,10 @@ augur/
 │   ├── results/       #   machine-readable results (4.5 MB, checked in)
 │   ├── extract.py     #   raw traces -> results/
 │   ├── figures.py     #   results/ -> every paper figure (smoke test)
-│   ├── tables.py      #   results/ -> Tables IV and V
+│   ├── tables.py      #   results/ -> pass rate by level and oracle-routing tables
 │   ├── fig_*.py       #   one script per figure group
 │   └── MANIFEST.md    #   seeds, configs, models, machines, versions, budgets
+├── deliverables/      # final paper (SLLM, Team T11)
 ├── website/           # one-page project website (index.html)
 └── trace/             # raw traces (about 23 GB, not in git)
 ```
@@ -41,7 +75,7 @@ augur/
 ## Environment
 
 Python >= 3.11 and [uv](https://github.com/astral-sh/uv). All dependencies are pinned in
-`uv.lock`:
+`uv.lock` (also exported to `requirements.txt` for pip: `pip install -r requirements.txt`):
 
 ```bash
 uv sync --group artifact      # core + matplotlib for the figures
@@ -99,7 +133,7 @@ uv run modal run --detach swe_system.py::priority_sweep \
 uv run modal run --detach swe_system.py::sweep --policies difficulty_aware --levels 48,64,72 --evaluate
 # Routing baselines: single-model load tests (Fig. 3, 4)
 uv run modal run --detach swe_trace.py::loadtest
-# Pass rates, 2 models x 10 runs (success rates, Tables IV-V, Fig. 6)
+# Pass rates, 2 models x 10 runs (success rates, level and oracle tables, Fig. 6)
 uv run modal run --detach swe_passrate.py::main
 ```
 
@@ -115,7 +149,7 @@ the same scripts fetch them into `augur/trace/raw/`.
 | Fig. 5 priority mean / p90 | `artifact/fig_priority.py` -> `fig_priority_mean_p90.png` | `results/priority/` |
 | Fig. 6 predictability | `artifact/fig_predictability.py` | Spearman values listed in the script, with their source runs |
 | Fig. 7 routing mean task time | `artifact/fig_routing.py` -> `fig_sweep_mean.png` | `results/routing.json` |
-| Table IV pass rate by level, Table V oracle goodput | `artifact/tables.py` | `results/passrate.jsonl`, `results/passrate_times.json` |
+| Pass rate by level; oracle-routing goodput (tables) | `artifact/tables.py` | `results/passrate.jsonl`, `results/passrate_times.json` |
 | Appendix B other priority strategies | `artifact/fig_priority.py` logic over `results/priority/{v1,v2}` | `results/priority/` |
 | Appendix E budget | `artifact/MANIFEST.md` | — |
 
@@ -129,7 +163,22 @@ The dispatcher exposes an OpenAI-compatible endpoint; agents tag each request wi
 (session) ID and call `POST /session/finish` when a task ends. `system_design.md` describes the
 design in detail.
 
+## Data, models and licenses
+
+| Item | License |
+| --- | --- |
+| This code | MIT (`LICENSE`) |
+| SWE-bench Verified | see the SWE-bench repository and dataset card |
+| Qwen3.5-27B, Qwen3.5-9B | see the Hugging Face model cards |
+| Clef (`Cloudflare/clef`) | Apache 2.0 (per Cloudflare's release post) |
+
+## AI tool use
+
+We used Cursor and Claude Code to assist with approach design, system design, code
+implementation and drafting. Every design decision, configuration and reported number was
+checked by the author against the raw traces and the scripts that produce each figure and table.
+
 ## Acknowledgments
 
-Advised by Prof. Zishen Wan and Jiayi Qian (PhD student, Georgia Tech). Experiments were
-sponsored by Modal with $5,000 in GPU credits.
+Advised by a professor and a PhD student. Experiments were sponsored by Modal with $5,000 in
+GPU credits.
