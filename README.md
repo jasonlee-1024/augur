@@ -11,8 +11,7 @@ far along it is, and uses the answers for two serving decisions:
    engine runs tasks that are about to finish first.
 
 This repository is the artifact of the final paper *Augur: Leveraging Decision Models for
-Efficient LLM Serving of Coding Agents* (COMS 6998 AI-Native Computing, and COMS E6998 Scaling
-LLMs, Team T11; the SLLM paper is in [`deliverables/`](deliverables/)). Main findings:
+Efficient LLM Serving of Coding Agents*. Main findings:
 remaining-time priority cuts mean task time by 17-53% over FCFS on SWE-bench Verified, while
 task-level routing between 9B and 27B brings little goodput gain.
 
